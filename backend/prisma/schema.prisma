@@ -1,0 +1,271 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  email        String        @unique
+  name         String
+  password     String        // Encrypted
+  roleId       String @db.ObjectId
+  role         Role          @relation(fields: [roleId], references: [id])
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  weddings     Wedding[]
+  activities   ActivityLog[]
+}
+
+model Role {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  name        String   @unique // SuperAdmin, Admin, Manager, Cashier, Viewer
+  permissions String   // JSON string of permissions
+  users       User[]
+}
+
+model Wedding {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  brideName         String
+  groomName         String
+  date              DateTime
+  venue             String
+  guestLimit        Int                       @default(500)
+  logoUrl           String?
+  ownerId           String @db.ObjectId
+  owner             User                      @relation(fields: [ownerId], references: [id])
+  guests            Guest[]
+  feedbacks         Feedback[]
+  analytics         Analytics[]
+  layouts           BookLayout[]
+  pdfHistories      PDFHistory[]
+  reports           Report[]
+  notifications     Notification[]
+  settings          Setting[]
+  recipients        NotificationRecipient[]
+  createdAt         DateTime                  @default(now())
+  updatedAt         DateTime                  @updatedAt
+}
+
+model Guest {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  weddingId      String @db.ObjectId
+  wedding        Wedding        @relation(fields: [weddingId], references: [id])
+  fullName       String
+  village        String
+  createdAt      DateTime       @default(now())
+  voiceRecords   GuestVoice[]
+  photos         GuestPhoto[]
+  entries        GuestEntry[]
+  qrMemories     QRMemory[]
+}
+
+model GuestVoice {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  guestId        String @db.ObjectId
+  guest          Guest     @relation(fields: [guestId], references: [id], onDelete: Cascade)
+  voiceUrl       String
+  transcription  String
+  detectedLang   String
+  tamilVersion   String
+  createdAt      DateTime  @default(now())
+}
+
+model GuestPhoto {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  guestId        String @db.ObjectId
+  guest          Guest     @relation(fields: [guestId], references: [id], onDelete: Cascade)
+  photoUrl       String
+  createdAt      DateTime  @default(now())
+}
+
+model GuestEntry {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  guestId        String @db.ObjectId
+  guest          Guest                @relation(fields: [guestId], references: [id], onDelete: Cascade)
+  amount         Float
+  paymentMethod  String               // Cash, UPI, QR, Card, Online
+  entryMode      String               // AI_Voice, Manual, QR_Payment, Admin
+  notes          String?
+  receiptNumber  String               @unique
+  createdAt      DateTime             @default(now())
+  receipts       Receipt[]
+  transactions   PaymentTransaction[]
+}
+
+model PaymentTransaction {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  entryId        String @db.ObjectId
+  entry          GuestEntry  @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  gateway        String      // Razorpay, Stripe, PhonePe, Paytm
+  transactionId  String      @unique
+  referenceNo    String?
+  amount         Float
+  status         String      // Success, Failed, Pending
+  createdAt      DateTime    @default(now())
+}
+
+model QRMemory {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  guestId        String @db.ObjectId
+  guest          Guest     @relation(fields: [guestId], references: [id], onDelete: Cascade)
+  qrCodeUrl      String
+  pageUrl        String
+  createdAt      DateTime  @default(now())
+}
+
+model Receipt {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  entryId        String @db.ObjectId
+  entry          GuestEntry  @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  receiptType    String      // Thermal, PDF, Digital
+  fileUrl        String?
+  language       String      @default("Tamil") // Tamil, Bilingual, English
+  createdAt      DateTime    @default(now())
+}
+
+model Feedback {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  weddingId      String @db.ObjectId
+  wedding        Wedding   @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  guestName      String
+  rating         Int       // 1 to 5 stars
+  comments       String?
+  isApproved     Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+}
+
+model Analytics {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  weddingId          String @db.ObjectId
+  wedding            Wedding  @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  totalCollection    Float    @default(0)
+  guestCount         Int      @default(0)
+  averageContr       Float    @default(0)
+  highestContr       Float    @default(0)
+  lowestContr        Float    @default(0)
+  cashTotal          Float    @default(0)
+  onlineTotal        Float    @default(0)
+  qrTotal            Float    @default(0)
+  updatedAt          DateTime @updatedAt
+}
+
+model Theme {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  name           String   @unique // Royal, Traditional, Luxury, Gold, Minimal
+  config         String   // JSON config payload (colors, fonts, css styles)
+}
+
+model BookLayout {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  weddingId      String @db.ObjectId
+  wedding        Wedding  @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  size           String   // A4_Portrait, A4_Landscape, A5, Square
+  coverType      String   // Hard_Cover, Soft_Cover
+  config         String   // JSON layout template configuration
+  createdAt      DateTime @default(now())
+}
+
+model PDFHistory {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  weddingId      String @db.ObjectId
+  wedding        Wedding  @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  fileUrl        String
+  generatedBy    String
+  createdAt      DateTime @default(now())
+}
+
+model Report {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  weddingId      String @db.ObjectId
+  wedding        Wedding  @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  type           String   // Daily, Monthly, Summary
+  fileUrl        String
+  createdAt      DateTime @default(now())
+}
+
+model Notification {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  weddingId      String @db.ObjectId
+  wedding        Wedding           @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  title          String
+  content        String
+  status         String            // Pending, Dispatched, Failed
+  createdAt      DateTime          @default(now())
+  smsLogs        SMSLog[]
+  whatsappLogs   WhatsAppLog[]
+}
+
+model SMSLog {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  notificationId String @db.ObjectId
+  notification   Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  recipientNo    String
+  text           String
+  status         String       // Sent, Delivered, Failed
+  errorMessage   String?
+  createdAt      DateTime     @default(now())
+}
+
+model WhatsAppLog {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  notificationId String @db.ObjectId
+  notification   Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  recipientNo    String
+  messageSid     String?
+  status         String       // Sent, Delivered, Read, Failed
+  createdAt      DateTime     @default(now())
+}
+
+model ActivityLog {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  userId         String @db.ObjectId
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  action         String
+  ipAddress      String?
+  createdAt      DateTime @default(now())
+}
+
+model Setting {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  weddingId       String @db.ObjectId
+  wedding         Wedding  @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  whatsappEnabled Boolean  @default(true)
+  smsEnabled      Boolean  @default(true)
+  emailEnabled     Boolean  @default(true)
+  pushEnabled     Boolean  @default(true)
+  retryEnabled    Boolean  @default(true)
+  webhookSecret   String?
+}
+
+model WebhookEvent {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  gateway        String
+  eventId        String   @unique
+  payload        String
+  processed      Boolean  @default(false)
+  createdAt      DateTime @default(now())
+}
+
+model NotificationRecipient {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  weddingId       String @db.ObjectId
+  wedding         Wedding  @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  fullName        String
+  role            String
+  relationship    String
+  mobileNo        String
+  whatsappNo      String
+  email           String
+  prefLanguage    String   @default("English")
+  whatsappActive  Boolean  @default(true)
+  smsActive       Boolean  @default(true)
+  emailActive     Boolean  @default(true)
+  pushActive      Boolean  @default(true)
+  enabled         Boolean  @default(true)
+  createdAt       DateTime @default(now())
+}
+
