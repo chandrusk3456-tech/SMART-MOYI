@@ -7,19 +7,24 @@ export function middleware(request: NextRequest) {
 
   // Static assets/API routes exclusion
   if (
-    pathname.startsWith("/_next") || 
-    pathname.startsWith("/api") || 
+    pathname.startsWith("/_next") ||
+    pathname.startsWith("/api") ||
     pathname.includes(".")
   ) {
     return NextResponse.next();
   }
 
-  // Helper: decode simple Base64 token payload
+  // Helper: decode simple Base64 token payload (Edge Runtime compatible — no Buffer)
   let userPayload: { role: string; email: string } | null = null;
   if (tokenCookie?.value) {
     try {
       const base64Payload = tokenCookie.value;
-      const jsonString = Buffer.from(base64Payload, "base64").toString("utf8");
+      const jsonString = decodeURIComponent(
+        atob(base64Payload)
+          .split("")
+          .map((c) => "%" + c.charCodeAt(0).toString(16).padStart(2, "0"))
+          .join("")
+      );
       userPayload = JSON.parse(jsonString);
     } catch (e) {
       console.warn("[Middleware] Token decoding failed:", e);
