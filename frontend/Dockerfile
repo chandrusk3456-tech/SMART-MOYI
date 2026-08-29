@@ -6,6 +6,11 @@ COPY package*.json ./
 RUN npm ci
 
 COPY . .
+
+ARG NEXT_PUBLIC_API_URL
+ENV NEXT_PUBLIC_API_URL=https://smart-moyi-1.onrender.com
+
+
 RUN npm run build
 
 FROM node:20-alpine AS runner
