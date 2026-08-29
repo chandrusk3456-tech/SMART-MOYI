@@ -1,9 +1,7 @@
 import { Request, Response } from "express";
 import { prisma } from "../config/db";
 
-// Hardcoded default Admin configuration matching client request
-const ADMIN_EMAIL = "admin@smartmoyi.com";
-const ADMIN_PASSWORD = "Admin@12345";
+const ADMIN_EMAIL = process.env.ADMIN_EMAIL || "admin@smartmoyi.com";
 
 export const login = async (req: Request, res: Response) => {
   try {
@@ -15,7 +13,7 @@ export const login = async (req: Request, res: Response) => {
     }
 
     // Verify admin credentials
-    if (email === ADMIN_EMAIL && password === ADMIN_PASSWORD) {
+    if (email === ADMIN_EMAIL && process.env.ADMIN_PASSWORD && password === process.env.ADMIN_PASSWORD) {
       // Find or create admin role
       let adminRole = await prisma.role.findFirst({ where: { name: "Admin" } });
       if (!adminRole) {
@@ -31,7 +29,7 @@ export const login = async (req: Request, res: Response) => {
           data: {
             email,
             name: "Principal Administrator",
-            password: ADMIN_PASSWORD, // stored plain for mock/dev
+            password: process.env.ADMIN_PASSWORD,
             roleId: adminRole.id,
           },
         });

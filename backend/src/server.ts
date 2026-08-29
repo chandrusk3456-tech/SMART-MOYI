@@ -1,7 +1,8 @@
+import "dotenv/config";
 import express from "express";
 import cors from "cors";
-import dotenv from "dotenv";
 import { createServer } from "http";
+import path from "path";
 import { initSocket } from "./services/socket-service";
 
 import { 
@@ -21,10 +22,14 @@ import { handleWebhook } from "./controllers/webhooks";
 import { getFeedback, submitFeedback } from "./controllers/feedback";
 import { login, googleAuth, signup } from "./controllers/auth";
 
-dotenv.config();
-
 const app = express();
 const httpServer = createServer(app);
+
+const allowedOrigins = [
+  "http://localhost:3000",
+  "http://127.0.0.1:3000",
+  process.env.FRONTEND_URL,
+].filter((origin): origin is string => Boolean(origin));
 
 // Initialize Socket.io WS Server
 initSocket(httpServer);
@@ -33,12 +38,7 @@ app.use(cors({
   origin: function (origin, callback) {
     // Allow requests with no origin (mobile apps, Postman, curl)
     if (!origin) return callback(null, true);
-    const allowedOrigins = [
-      "http://localhost:3000",
-      "http://127.0.0.1:3000",
-      process.env.FRONTEND_URL || "",
-    ].filter(Boolean);
-    if (allowedOrigins.some(o => origin.startsWith(o)) || process.env.NODE_ENV === "production") {
+    if (allowedOrigins.includes(origin)) {
       return callback(null, true);
     }
     callback(new Error("Not allowed by CORS"));
@@ -47,6 +47,10 @@ app.use(cors({
 }));
 
 app.use(express.json());
+
+app.get("/health", (_req, res) => {
+  res.json({ status: "ok" });
+});
 
 // Serving PDF receipt files from disk for printing/download downloads
 app.use("/receipts", express.static(pathJoinDist()));
@@ -79,10 +83,9 @@ app.post("/api/feedback", submitFeedback);
 const PORT = process.env.PORT || 5000;
 
 httpServer.listen(PORT, () => {
-  console.log(`[Server] Express socket service online on http://localhost:${PORT}`);
+  console.log(`[Server] Express socket service online on port ${PORT}`);
 });
 
 function pathJoinDist() {
-  const path = require("path");
   return path.join(__dirname, "..");
 }

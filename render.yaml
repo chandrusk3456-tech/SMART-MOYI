@@ -3,18 +3,30 @@ services:
     name: smart-moyi-backend
     runtime: node
     rootDir: backend
-    buildCommand: npm install && npm run build && npx prisma generate
+    buildCommand: npm ci && npm run build
     startCommand: npm start
+    healthCheckPath: /health
     envVars:
       - key: NODE_ENV
         value: production
-      - key: PORT
-        value: 5000
       - key: DATABASE_URL
         sync: false
-      - key: JWT_SECRET
+      - key: ADMIN_EMAIL
         sync: false
-      - key: JWT_REFRESH_SECRET
+      - key: ADMIN_PASSWORD
         sync: false
       - key: FRONTEND_URL
+        sync: false
+
+  - type: web
+    name: smart-moyi-frontend
+    runtime: node
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_PUBLIC_API_URL
         sync: false
